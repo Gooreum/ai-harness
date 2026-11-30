@@ -238,6 +238,7 @@ PR을 만들기 전에 메인 에이전트가 플러그인의 서브에이전트
 | `AGENTS.md` | **이 저장소를 개발할 때** 에이전트가 따르는 지침. 대상 프로젝트에 설치되는 지침은 `template/AGENTS.md`다 |
 | `CLAUDE.md` | `@AGENTS.md`를 불러온다 |
 | `.claude-plugin/marketplace.json` | 이 저장소를 마켓플레이스 `ai-harness`로 만든다. 플러그인 위치는 `./plugin` |
+| `.github/workflows/release.yml`, `.github/release.sh` | main에 머지되면 `plugin/.claude-plugin/plugin.json`의 버전을 읽어, 아직 `v<버전>` 태그가 없을 때만 태그와 GitHub 릴리스를 만든다 |
 
 ### template/ — 대상 프로젝트에 복사되는 원본
 
@@ -444,5 +445,12 @@ claude plugin validate plugin
 - 단위 21~30 완료: 범용 하네스로 넓혔다(공통 핵심과 `record`·`passed`, 플랫폼 묶음, 이름 변경, 공통 리뷰어·권한, 묶음 없는 저장소, JS·RN 저장소)
 - 단위 31 완료: 하네스에서 플랫폼 코드를 뺐다. iOS 묶음(build·test·unit-test·lint·e2e, Swift 규칙)과 detect를 지우고, setup이 사용자와 설정을 정한다. 이미 쓰던 프로젝트는 sync가 iOS 파일을 넘긴다(ADR 0024)
 - 0.14.0: 마무리 단계에서 커밋·push하고 Stop 훅이 확인한다(ADR 0028). 마무리 보고는 일곱 섹션이고, 단계 기록은 훅이 남긴 `task.history`를 옮긴다
+- 0.15: PR을 만들 때 e2e 검사가 찍은 영상을 찾아 PR 본문에 붙인다(`pr-video`, ADR 0029)
+- 0.16.0: 계획 창을 띄우기 직전에 프로젝트의 계획 확인 명령을 돌리고, 단계마다 기준 문서(`prompt_file`)를 지시에 넣는다(ADR 0030)
+- 0.17.0: 사람이 승인한 계획이 있어야 Stop 훅이 계획 단계를 넘긴다. 승인 창이 없는 세션은 `approve-plan`으로 승인한다(ADR 0031)
+- 0.18.0: 마무리 단계에서 위키 기록이나 남기지 않은 이유를 확인한다(`wiki done`, ADR 0032)
+- 0.19.0: 계획에서 e2e 시나리오가 필요하다고 정하면 e2e 검사를 고르지 않았어도 시나리오를 쓴다. 돌리지 않은 시나리오는 `.harness/e2e-unrun`에 남긴다(ADR 0033)
+- 0.20.0: 위키 검색과 열람을 세션별로 남기고 `wiki stats`로 비교한다(ADR 0008)
+- main에 머지되면 GitHub Actions가 플러그인 버전으로 태그와 릴리스를 만든다(`.github/workflows/release.yml`)
 
 자세한 내용은 [docs/roadmap.md](docs/roadmap.md)에 있다. 이 저장소에 기여하는 방법(브랜치, 커밋 규칙)은 [AGENTS.md](AGENTS.md)에 있다.
