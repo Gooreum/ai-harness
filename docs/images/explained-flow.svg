@@ -104,7 +104,7 @@ text{font-family:"IBM Plex Sans KR",-apple-system,"Apple SD Gothic Neo","Noto Sa
 <text x="345.0" y="512.0" text-anchor="middle" class="s-s">관련 기록을 읽음</text>
 <rect x="814" y="470" width="180" height="60" rx="9" class="r-file"/>
 <text x="904.0" y="496.0" text-anchor="middle" class="s-m">docs/wiki/ 읽음</text>
-<text x="904.0" y="512.0" text-anchor="middle" class="s-s">wiki-search.log 기록</text>
+<text x="904.0" y="512.0" text-anchor="middle" class="s-s">검색·열람 기록 남음</text>
 <circle cx="240" cy="470" r="11" class="numc"/><text x="240" y="474" text-anchor="middle" class="numt">6</text>
 <path d="M240 578.0 H170" class="s-line" marker-end="url(#bn)"/>
 <text x="203.0" y="572.0" text-anchor="middle" class="s-lab">승인 요청</text>
@@ -112,7 +112,18 @@ text{font-family:"IBM Plex Sans KR",-apple-system,"Apple SD Gothic Neo","Noto Sa
 <text x="345.0" y="582.0" text-anchor="middle" class="s-m">계획을 씀</text>
 <rect x="16" y="548" width="150" height="60" rx="9" class="r-human"/>
 <text x="91.0" y="574.0" text-anchor="middle" class="s-m">계획 승인</text>
-<text x="91.0" y="590.0" text-anchor="middle" class="s-s">(계획 창, 훅은 확인 안 함)</text>
+<text x="91.0" y="590.0" text-anchor="middle" class="s-s">(계획 창에서)</text>
+<path d="M450 578.0 H516" class="s-line" marker-end="url(#bn)"/>
+<text x="485.0" y="572.0" text-anchor="middle" class="s-lab">창 직전</text>
+<rect x="520" y="548" width="224" height="60" rx="9" class="r-block"/>
+<text x="632.0" y="566.0" text-anchor="middle" class="s-m">ExitPlanMode 앞뒤 훅</text>
+<text x="632.0" y="582.0" text-anchor="middle" class="s-s">plan-gate: 계획 확인 후 창</text>
+<text x="632.0" y="598.0" text-anchor="middle" class="s-s">plan-approved: 승인 기록</text>
+<path d="M744 578.0 H810" class="s-line" marker-end="url(#bn)"/>
+<text x="779.0" y="572.0" text-anchor="middle" class="s-lab">저장</text>
+<rect x="814" y="548" width="180" height="60" rx="9" class="r-file"/>
+<text x="904.0" y="574.0" text-anchor="middle" class="s-m">state/plan.md</text>
+<text x="904.0" y="590.0" text-anchor="middle" class="s-s">승인되면 plan.approved</text>
 <circle cx="240" cy="548" r="11" class="numc"/><text x="240" y="552" text-anchor="middle" class="numt">7</text>
 <path d="M520 656.0 H454" class="s-hl" marker-end="url(#bh)"/>
 <text x="485.0" y="650.0" text-anchor="middle" class="s-lab s-labh">구현 지시</text>
@@ -121,8 +132,8 @@ text{font-family:"IBM Plex Sans KR",-apple-system,"Apple SD Gothic Neo","Noto Sa
 <text x="345.0" y="668.0" text-anchor="middle" class="s-s">응답을 마침</text>
 <rect x="520" y="626" width="224" height="60" rx="9" class="r-hook"/>
 <text x="632.0" y="644.0" text-anchor="middle" class="s-m">Stop · stop-gate.sh</text>
-<text x="632.0" y="660.0" text-anchor="middle" class="s-s">stage: plan → implement</text>
-<text x="632.0" y="676.0" text-anchor="middle" class="s-s">종료 코드 2로 붙잡음</text>
+<text x="632.0" y="660.0" text-anchor="middle" class="s-s">승인된 계획인지 확인</text>
+<text x="632.0" y="676.0" text-anchor="middle" class="s-s">plan → implement, 붙잡음</text>
 <rect x="814" y="626" width="180" height="60" rx="9" class="r-file"/>
 <text x="904.0" y="652.0" text-anchor="middle" class="s-m">task.json stage 바뀜</text>
 <text x="904.0" y="668.0" text-anchor="middle" class="s-s">history: advance</text>
@@ -208,11 +219,12 @@ text{font-family:"IBM Plex Sans KR",-apple-system,"Apple SD Gothic Neo","Noto Sa
 <path d="M450 1358.0 H810" class="s-line" marker-end="url(#bn)"/>
 <text x="632.0" y="1352.0" text-anchor="middle" class="s-lab">쓰기</text>
 <rect x="240" y="1328" width="210" height="60" rx="9" class="r-ai"/>
-<text x="345.0" y="1354.0" text-anchor="middle" class="s-m">위키에 규칙·사실 기록</text>
-<text x="345.0" y="1370.0" text-anchor="middle" class="s-s">wiki check로 형식 검사</text>
+<text x="345.0" y="1348.0" text-anchor="middle" class="s-m">위키에 규칙·사실 기록</text>
+<text x="345.0" y="1364.0" text-anchor="middle" class="s-s">wiki check로 형식 검사</text>
+<text x="345.0" y="1380.0" text-anchor="middle" class="s-s">없으면 이유를 wiki.skip에</text>
 <rect x="814" y="1328" width="180" height="60" rx="9" class="r-file"/>
 <text x="904.0" y="1354.0" text-anchor="middle" class="s-m">docs/wiki/*.md</text>
-<text x="904.0" y="1370.0" text-anchor="middle" class="s-s">새로 씀 · 고침</text>
+<text x="904.0" y="1370.0" text-anchor="middle" class="s-s">새로 씀 · 고침 (또는 wiki.skip)</text>
 <circle cx="240" cy="1328" r="11" class="numc"/><text x="240" y="1332" text-anchor="middle" class="numt">17</text>
 <path d="M450 1436.0 H810" class="s-line" marker-end="url(#bn)"/>
 <text x="632.0" y="1430.0" text-anchor="middle" class="s-lab">커밋·push</text>
@@ -235,9 +247,10 @@ text{font-family:"IBM Plex Sans KR",-apple-system,"Apple SD Gothic Neo","Noto Sa
 <rect x="240" y="1562" width="210" height="60" rx="9" class="r-ai"/>
 <text x="345.0" y="1596.0" text-anchor="middle" class="s-m">응답을 마침</text>
 <rect x="520" y="1562" width="224" height="60" rx="9" class="r-hook"/>
-<text x="632.0" y="1580.0" text-anchor="middle" class="s-m">Stop</text>
-<text x="632.0" y="1596.0" text-anchor="middle" class="s-s">남은 변경·브랜치·push 확인</text>
-<text x="632.0" y="1612.0" text-anchor="middle" class="s-s">통과하면 stage: done</text>
+<text x="632.0" y="1576.0" text-anchor="middle" class="s-m">Stop</text>
+<text x="632.0" y="1590.0" text-anchor="middle" class="s-s">wiki done · 남은 변경</text>
+<text x="632.0" y="1603.0" text-anchor="middle" class="s-s">브랜치 · push 확인</text>
+<text x="632.0" y="1616.0" text-anchor="middle" class="s-s">통과하면 stage: done</text>
 <rect x="814" y="1562" width="180" height="60" rx="9" class="r-file"/>
 <text x="904.0" y="1588.0" text-anchor="middle" class="s-m">task.json</text>
 <text x="904.0" y="1604.0" text-anchor="middle" class="s-s">stage: done</text>
