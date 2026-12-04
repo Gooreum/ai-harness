@@ -1,6 +1,6 @@
 # 하네스 쉽게 보기
 
-*harness 0.20.0 · 2026-11-30*
+*harness 0.21.0 · 2026-12-04*
 
 AI에게 코드를 맡기면 계획 없이 바로 고치거나, 확인도 안 하고 끝났다고 하거나, 커밋을 빠뜨리곤 합니다. 커밋은 바꾼 내용을 변경 이력에 남기는 일입니다. 하네스는 이런 실수를 줄이는 장치입니다. 이 문서는 하네스가 어떻게 돌아가는지 설명합니다. Claude를 써 본 적 없는 사람도 처음부터 따라 읽을 수 있게, 용어는 처음 나올 때 풀어 씁니다.
 
@@ -405,6 +405,7 @@ e2e는 앱을 실제로 띄워 화면을 눌러 보는 테스트라 오래 걸�
 - **메인 AI가 리뷰하지 않는 이유**: 자기가 쓴 코드는 후하게 보기 쉽습니다. 서브에이전트는 메인 AI의 대화를 모르니, 코드를 왜 이렇게 썼는지 듣지 못한 채로 읽습니다.
 - **리뷰어가 쓸 수 있는 도구**: 리뷰어 설정에 적힌 도구 가운데 파일을 읽거나 명령을 실행하는 도구는 Read, Grep, Glob, Bash뿐입니다. Edit나 Write는 없지만, Bash로는 파일을 고칠 수 있습니다. 리뷰어의 지침에는 바뀐 내용을 git으로 볼 때만 Bash를 쓰고, 다른 파일에서 코드를 찾을 때는 Grep 도구를 쓰라고 적혀 있습니다. 그런데 macOS·Linux에서는 Grep 도구가 기본으로 없어서(2절), 지침과 실제로 쓸 수 있는 도구가 어긋납니다. 리뷰어가 Bash를 다른 데 써도 훅은 막지 않습니다.
 - **무엇을 읽는지**: 리뷰어는 바뀐 파일을 모두 읽어야 합니다. 바뀐 테스트 파일도 여기에 들어가므로, 메인 AI가 테스트를 통과시키려고 조건을 느슨하게 바꿨다면 리뷰어가 찾아낼 수 있습니다. 리뷰어가 문제를 찾으면 메인 AI가 고치고 다시 리뷰를 맡깁니다.
+- **계획과 대조**: 사람이 승인한 계획(`plan.approved`, 7절)이 있으면 리뷰어가 그 파일을 열어 바뀐 파일과 맞춰 봅니다. 계획에 있는데 빠진 것은 반드시 고칠 문제(차단)로 적습니다. 계획에 없는데 바뀐 것은 고치는 게 좋은 문제(권장)로 적습니다. 메인 AI도 검증 단계에서 계획과 대조하지만, 계획을 세운 쪽이 스스로 하는 확인이라 리뷰어가 한 번 더 봅니다. 발표와 ai-bouncer는 이 대조를 메인 AI에게만 맡깁니다. 리뷰어에게도 맡기기로 한 것은 이 저장소 주인의 결정입니다(ADR 0034).
 - **파일을 열었는지 기록**: 8절 12번에서 본 대로, 리뷰어가 Read로 연 파일 이름은 `review-record.sh`가 `.harness/state/` 안에 적어 둡니다.
 - **통과 판정**: 리뷰를 통과로 칠지는 8절 13번의 두 조건으로 정합니다. `review-record.sh`는 판정 결과를 `.harness/out/review.json`에 씁니다. 검사 review의 run 칸에 적힌 `passed review`가 이 파일을 읽습니다. 훅은 리뷰어가 바뀐 파일을 모두 열었는지 봐야 하는데, git 저장소가 아니면 바뀐 파일 목록을 만들 수 없습니다. 다른 검사는 이럴 때 두 번째 최신 확인만 건너뜁니다(9절). 리뷰는 다릅니다. `review-record.sh`가 결과 파일을 쓰지 않으므로 `passed review`가 실패합니다.
 
@@ -568,4 +569,4 @@ claude plugin update harness@ai-harness
 
 **요약**: AI는 도구를 요청만 하고 실행은 Claude Code가 하므로, 그 앞뒤에 훅이 끼어들 수 있습니다. AI는 작업을 시작할 때, 이어서 할 때, 취소할 때만 진도표를 씁니다. 단계는 AI가 응답을 마칠 때 Stop 훅이 검사 결과와 git 상태를 보고 넘깁니다. 확인에 걸리면 Stop 훅이 AI를 붙잡습니다. 어떤 검사를 돌릴지는 사람이 고릅니다. AI는 동작을 바꾸기 전에 위키를 찾아 읽습니다. 프로젝트가 위키 지시를 넣어 두면, 작업을 마칠 때 정한 것과 그 이유를 위키에 남깁니다.
 
-**확인한 자료**: Gooreum/ai-harness main cf8d91f(plugin 0.14.1)의 `plugin/hooks/`, `plugin/skills/task/SKILL.md`, `plugin/agents/reviewer.md`, `template/scripts/harness/`. ADR 0004·0007·0008·0013·0016·0026·0027·0028. 12절의 PR 영상은 harness 0.15.1의 `template/scripts/harness/pr-video`·`template/AGENTS.md`와 ADR 0029. 계획 확인은 harness 0.16.0의 `plugin/hooks/plan-gate.sh`·`stage-text.sh`와 ADR 0030. 계획 승인은 harness 0.17.0의 `plugin/hooks/plan-approved.sh`·`stop-gate.sh`·`template/scripts/harness/approve-plan`과 ADR 0031. 마무리 위키 확인은 harness 0.18.0의 `template/scripts/harness/wiki`·`common-checks.json`과 ADR 0032. e2e 계획 확인은 harness 0.19.0의 `template/scripts/harness/e2e-plan`·`e2e-criteria.md`와 ADR 0033. 위키 사용 기록은 harness 0.20.0의 `plugin/hooks/wiki-use.sh`·`template/scripts/harness/wiki`와 ADR 0008 추가(2026-11-28). 발표 슬라이드 5·27·29·30·32·41~54·84·87. ai-bouncer 173d39a.
+**확인한 자료**: Gooreum/ai-harness main cf8d91f(plugin 0.14.1)의 `plugin/hooks/`, `plugin/skills/task/SKILL.md`, `plugin/agents/reviewer.md`, `template/scripts/harness/`. ADR 0004·0007·0008·0013·0016·0026·0027·0028. 12절의 PR 영상은 harness 0.15.1의 `template/scripts/harness/pr-video`·`template/AGENTS.md`와 ADR 0029. 계획 확인은 harness 0.16.0의 `plugin/hooks/plan-gate.sh`·`stage-text.sh`와 ADR 0030. 계획 승인은 harness 0.17.0의 `plugin/hooks/plan-approved.sh`·`stop-gate.sh`·`template/scripts/harness/approve-plan`과 ADR 0031. 마무리 위키 확인은 harness 0.18.0의 `template/scripts/harness/wiki`·`common-checks.json`과 ADR 0032. e2e 계획 확인은 harness 0.19.0의 `template/scripts/harness/e2e-plan`·`e2e-criteria.md`와 ADR 0033. 위키 사용 기록은 harness 0.20.0의 `plugin/hooks/wiki-use.sh`·`template/scripts/harness/wiki`와 ADR 0008 추가(2026-11-28). 리뷰의 계획 대조는 harness 0.21.0의 `plugin/agents/reviewer.md`와 ADR 0034. 발표 슬라이드 5·27·29·30·32·41~54·84·87. ai-bouncer 173d39a.
