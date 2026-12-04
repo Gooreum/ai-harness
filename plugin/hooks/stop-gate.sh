@@ -57,6 +57,26 @@ esac
 # 셸·모니터는 끝나지 않을 수 있어서 넣지 않는다.
 waiting="$(printf '%s' "$input" | jq '[.background_tasks[]? | select(.type == "subagent")] | length' 2>/dev/null)"
 [ "${waiting:-0}" -gt 0 ] 2>/dev/null && exit 0
+# 사용자가 중단(ESC)한 직후의 응답이면 막지도 넘기지도 않는다(ADR 0036).
+# 사용자가 멈춰 세우고 묻는 중인데 단계를 넘기고 커밋을 지시하면 안 된다(PetCycle 2026-12-05).
+# 대화 기록(transcript_path)에서 사람이 보낸 마지막 두 메시지를 보고, 그 앞 것이 중단 표시면 이 턴은 중단 직후다.
+# 사용자가 다음 말을 보내면 그 턴부터는 평소대로 본다.
+transcript="$(printf '%s' "$input" | jq -r '.transcript_path // empty' 2>/dev/null)"
+if [ -n "$transcript" ] && [ -f "$transcript" ]; then
+  last2="$(tail -n 3000 "$transcript" 2>/dev/null | jq -r '
+    select(.type == "user" and .isMeta != true) | .message.content
+    | if type == "string" then .
+      elif type == "array" and (any(.[]; .type == "tool_result") | not) then [.[] | select(.type == "text") | .text] | join("")
+      else empty end
+    | gsub("\n"; " ")' 2>/dev/null | tail -n 2)"
+  case "$last2" in
+    "[Request interrupted by user"*)
+      jq -nc --arg at "$(date -u +%FT%TZ)" --arg s "$(jq -r '.stage // ""' "$state" 2>/dev/null)" \
+        '{at: $at, event: "pause", stage: $s, why: "사용자 중단 직후라 넘기지 않음"}' >> "$state_dir/task.history" 2>/dev/null
+      exit 0
+      ;;
+  esac
+fi
 
 title="$(jq -r '.title // ""' "$state" 2>/dev/null)"
 # 단계 기록(task.history): 넘김·차단·풀어 줌을 한 줄씩 남긴다. 마무리 보고의 "단계 기록" 표가 읽는다(ai-bouncer history).

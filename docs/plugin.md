@@ -17,10 +17,11 @@ plugin/
 ├── skills/
 │   └── task/SKILL.md               작업 시작: 모드·검사를 사용자에게 묻고 상태 파일을 만든다 (harness:task)
 └── hooks/
-    ├── hooks.json                  훅 등록: 세션 시작 때 session-start.sh, 모든 도구 전 tool-count.sh, 편집·Bash 전 protect-generated.sh·guard-state.sh, ExitPlanMode 전 plan-gate.sh, ExitPlanMode 승인 후 plan-approved.sh, 편집 후 stage-context.sh, Read·SubagentHandback 후와 서브에이전트가 끝날 때 review-record.sh, Read·Bash 후 wiki-use.sh, 끝낼 때 stop-gate.sh
+    ├── hooks.json                  훅 등록: 세션 시작 때 session-start.sh, 모든 도구 전 tool-count.sh, 편집·Bash 전 protect-generated.sh·guard-state.sh, Bash 전 check-guard.sh, ExitPlanMode 전 plan-gate.sh, ExitPlanMode 승인 후 plan-approved.sh, 편집 후 stage-context.sh, Read·SubagentHandback 후와 서브에이전트가 끝날 때 review-record.sh, Read·Bash 후 wiki-use.sh, 끝낼 때 stop-gate.sh
     ├── session-start.sh            세션을 열 때 작업 시작 방법이나 진행 중인 작업을 알려 준다
     ├── protect-generated.sh        생성 파일(project.json의 generated) 편집 차단
     ├── guard-state.sh              에이전트가 작업 상태 파일로 단계를 넘기지 못하게 막는다(시작·이어서 하기·취소만 허용, Bash 쓰기 차단)
+    ├── check-guard.sh              고르지 않은 검사의 명령을 막는다. 고른 검사도 검증 단계 전에는 막는다
     ├── stop-gate.sh                응답을 마치려 할 때 그 단계의 확인을 돌리고, 통과하면 다음 단계로 넘긴다. 확인은 검증 단계의 고른 검사 run과 stages.<단계>.run이다. done 전에는 끝내지 못한다
     ├── plan-gate.sh                ExitPlanMode 직전에 계획 글을 저장하고 stages.plan.run을 돌린다. 실패하면 승인 창을 띄우지 않는다
     ├── plan-approved.sh            ExitPlanMode가 승인되면 계획 글을 승인된 계획(plan.approved)으로 남긴다
@@ -76,6 +77,16 @@ plugin/
 - PreToolUse(Bash)에서 명령이 `.harness/state`의 `task.json`을 쓰거나 지우면(리다이렉션, `tee`, `cp`, `mv`, `rm`, `sed -i`, `python`, `node` 등) 막는다. 출력 버리기(`2>/dev/null`, `2>&1`)와 읽기는 막지 않는다. Bash로 쓰면 훅이 돌지 않아 단계를 건너뛸 수 있었다(IntervalTimer #8).
 - 판단할 수 없으면(프로젝트가 아님, 단계 순서를 못 읽음) 막지 않는다.
 
+## 훅: check-guard.sh
+
+사용자가 고르지 않은 검사를 에이전트가 실행하지 못하게 한다([ADR 0036](decisions/0036-check-guard.md)). 발표에서는 고른 검사만 지시로 넣는다(슬라이드 30). PetCycle에서는 에이전트가 이 지시를 어기고 고르지 않은 검사를 돌렸다(2026-12-05).
+
+- PreToolUse(Bash)에서 작업 주인 세션의 명령을 본다. 진행 중인 작업이 없거나, 주인이 아닌 세션이거나, `checks.json`을 못 읽으면 막지 않는다.
+- 막을 명령은 `checks.json` 각 검사의 `prompt`에 적힌 `record <이름> "<명령>"`에서 꺼낸다. 명령을 `&&`·`;`·`|`로 나눈 뒤 `cd`는 버린다. 앞의 환경 변수와 `npx`·`bash`·`sh`도 빼고, 옵션(`-`)이나 자리표시(`<`)가 나오기 전의 단어를 세 개까지 쓴다. 예를 들어 `TZ=Asia/Seoul npx jest --findRelatedTests …`는 `jest`가 된다.
+- 고르지 않은 검사의 명령은 늘 막는다. 고른 검사의 명령은 verify·finish 단계에서만 실행할 수 있다. 다른 검사가 고른 검사와 같은 명령을 쓰면 그 명령은 막지 않는다.
+- 막을 때는 이유를 stderr로 내고 2로 끝난다. 막은 일은 `task.history`에 `guard`로 남긴다.
+- `record`에 적히지 않은 명령(예: `checks.json`에 없는 `npx tsc`)은 모른다. 막지 않는다.
+
 ## 훅: stop-gate.sh
 
 에이전트가 응답을 마치려 할 때 지금 단계를 확인하고 다음 단계로 넘긴다. 작업이 끝나기 전에는 멈추지 못한다(발표 슬라이드 14·29·88, [ADR 0012](decisions/0012-run-gate.md), [ADR 0027](decisions/0027-stop-advances-stage.md)).
@@ -91,6 +102,7 @@ plugin/
   - `claude -p`처럼 ExitPlanMode가 없는 세션은 사용자가 `scripts/harness/approve-plan`으로 승인하고 세션을 이어 간다(`claude -p --resume <세션>`). 다음 응답 끝에 구현 단계로 넘어간다.
 - 반복 방지는 ai-bouncer를 따른다: 도구 없이 같은 이유로 재진입하면 끝내게 두고(`tool-count.sh`가 도구 수를 센다), 같은 단계에서 10번 연속이면 사용자에게 넘기게 한다. 상태는 `.harness/state/stop-gate.json`.
 - 백그라운드 서브에이전트가 돌고 있으면(Stop 입력의 `background_tasks`에 `type: "subagent"`) 기다리는 중으로 보고 막지도 넘기지도 않는다. 끝나면 알림으로 턴이 다시 열리고 그때 다시 본다. 셸·모니터는 끝나지 않을 수 있어 넣지 않는다([ADR 0013](decisions/0013-stop-wait-subagent.md)).
+- 사용자가 중단(ESC)한 직후의 응답이면 막지도 넘기지도 않고 `task.history`에 `pause`를 남긴다. 대화 기록(Stop 입력의 `transcript_path`)에서 사람이 보낸 마지막 두 메시지 가운데 앞의 것이 중단 표시(`[Request interrupted by user…]`)인지 본다. 사용자가 다음 말을 보내면 그 턴부터 평소대로 본다([ADR 0036](decisions/0036-check-guard.md)).
 - 상태 파일이 없거나 깨졌을 때, 주인이 아닌 세션, 모르는 모드·단계는 막지 않는다.
 
 ## 훅: plan-gate.sh

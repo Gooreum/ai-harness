@@ -272,10 +272,11 @@ template 안의 경로가 그대로 대상 프로젝트 루트 기준 경로가 
 | 파일 | 계층 | 역할 |
 |---|---|---|
 | `.claude-plugin/plugin.json` | — | 플러그인 이름(`harness`)과 버전 |
-| `hooks/hooks.json` | Enforcement + Context | 세션 시작 때 `session-start.sh`, 모든 도구 전에 `tool-count.sh`, 편집·Bash 직전에 `protect-generated.sh`·`guard-state.sh`, ExitPlanMode 직전에 `plan-gate.sh`, ExitPlanMode 승인 직후에 `plan-approved.sh`, 편집 직후에 `stage-context.sh`, Read 직후·서브에이전트가 끝날 때 `review-record.sh`, Read·Bash 직후에 `wiki-use.sh`, 끝낼 때 `stop-gate.sh`를 실행하도록 등록 |
+| `hooks/hooks.json` | Enforcement + Context | 세션 시작 때 `session-start.sh`, 모든 도구 전에 `tool-count.sh`, 편집·Bash 직전에 `protect-generated.sh`·`guard-state.sh`, Bash 직전에 `check-guard.sh`, ExitPlanMode 직전에 `plan-gate.sh`, ExitPlanMode 승인 직후에 `plan-approved.sh`, 편집 직후에 `stage-context.sh`, Read 직후·서브에이전트가 끝날 때 `review-record.sh`, Read·Bash 직후에 `wiki-use.sh`, 끝낼 때 `stop-gate.sh`를 실행하도록 등록 |
 | `hooks/session-start.sh` | Context | 세션을 열 때 작업이 없으면 task 스킬로 시작하라고, 있으면 그 단계를 알려 주는 훅 |
 | `hooks/protect-generated.sh` | Enforcement | `project.json`의 `generated`에 적힌 생성 파일 편집을 막는 훅 |
 | `hooks/guard-state.sh` | Enforcement | 에이전트가 작업 상태 파일로 단계를 넘기지 못하게 막는 훅. 시작(첫 단계로만)·이어서 하기·취소만 허용하고 Bash 쓰기는 막는다. 막은 일은 `task.history`에 남긴다 |
+| `hooks/check-guard.sh` | Enforcement | 사용자가 고르지 않은 검사의 명령을 막는 훅. 고른 검사도 검증 단계 전에는 막는다. 명령은 `checks.json` 각 검사의 `record` 명령에서 꺼낸다 |
 | `hooks/stop-gate.sh` | Enforcement + Validation | 응답을 마치려 할 때 그 단계의 확인을 돌리고, 통과하면 다음 단계로 넘기는 훅. 검증 단계에서는 고른 검사의 `run`을 돌린다. `stages.<단계>.run`이 있으면 어느 단계에서든 돌린다. 마무리 단계면 커밋·push를 확인한다. done 전에는 끝내지 못한다. 넘김·차단은 `task.history`에 남긴다 (반복 방지는 ai-bouncer와 같다. 백그라운드 서브에이전트를 기다리는 동안은 막지 않는다) |
 | `hooks/plan-gate.sh` | Enforcement + Validation | ExitPlanMode 직전에 계획 글을 `.harness/state/plan.md`에 저장하고 `stages.plan.run`을 돌리는 훅. 실패하면 승인 창을 띄우지 않고 이유를 돌려준다 |
 | `hooks/plan-approved.sh` | State | ExitPlanMode가 승인되면 계획 글을 승인된 계획(`.harness/state/plan.approved`)으로 남기는 훅. Stop 훅은 승인된 계획이 있어야 plan 단계를 넘긴다 |
@@ -311,6 +312,7 @@ template 안의 경로가 그대로 대상 프로젝트 루트 기준 경로가 
 | `plan-gate.test.sh` | 계획 확인 훅이 주인 세션의 plan 단계에서만 계획 글을 저장하고, `stages.plan.run`이 실패하면 막는지 |
 | `run-gate.test.sh` | 검증 강제 훅이 verify를 지나 넘어갈 때 고른 검사의 run을 돌려, 실패하면 막는지 |
 | `stop-gate.test.sh` | Stop 훅이 작업 주인 세션만 막고, 도구 없는 반복과 연속 차단을 ai-bouncer처럼 풀어 주는지. 마무리에서 커밋 안 한 변경·기본 브랜치 커밋·push 안 함을 막고 무관한 WIP는 두는지. `stages.<단계>.run`이 실패하면 막는지 |
+| `check-guard.test.sh` | 검사 명령 차단 훅: 고르지 않은 검사는 늘, 고른 검사는 검증 단계 전에 막는지 |
 | `guard-state.test.sh` | 상태 파일 보호 훅: 시작(첫 단계로만)·이어서 하기·취소만 허용하고, 단계 바꾸기와 Bash 쓰기를 막는지 |
 | `session-start.test.sh` | 세션 시작 훅: 작업이 없으면 task 스킬 안내, 있으면 지금 단계를 알리는지 |
 | `review-record.test.sh` | 리뷰 기록 훅: reviewer의 Read만 적기, 안 연 파일·차단 수로 판정, `passed review`의 최신 판정 |
@@ -455,6 +457,7 @@ claude plugin validate plugin
 - 0.21.0: 리뷰어가 승인된 계획을 열어 빠진 항목을 찾는다(ADR 0034)
 - 0.21.1: 생성 파일 편집을 막을 때도 다른 훅처럼 이유를 stderr로 내고 2로 끝난다
 - 0.22.0: 가짜 응답 서버를 실기기에서 쓰도록 `e2e.network.host: "0.0.0.0"`으로 열 수 있다(ADR 0035)
+- 0.23.0: 고르지 않은 검사의 명령을 막고, 사용자가 중단한 직후에는 단계를 넘기지 않는다(ADR 0036)
 - main에 머지되면 GitHub Actions가 플러그인 버전으로 태그와 릴리스를 만든다(`.github/workflows/release.yml`)
 
 자세한 내용은 [docs/roadmap.md](docs/roadmap.md)에 있다. 이 저장소에 기여하는 방법(브랜치, 커밋 규칙)은 [AGENTS.md](AGENTS.md)에 있다.
