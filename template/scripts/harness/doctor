@@ -52,6 +52,12 @@ ignored() { in_git && git -C "$root" check-ignore -q "$1"; }
 if [ -n "$(cfg .e2e.network.port)" ] && ! command -v python3 > /dev/null 2>&1; then
   warn "python3가 없어 가짜 응답 서버(harness-network MCP)가 뜨지 않는다" "xcode-select --install"
 fi
+net_host="$(cfg .e2e.network.host)"
+case "$net_host" in
+  "" | 127.0.0.1) ;;
+  0.0.0.0) warn "가짜 응답 서버가 0.0.0.0에 열린다(e2e.network.host). 같은 네트워크의 다른 기기도 닿는다" "실기기 확인이 끝나면 .harness/project.json에서 e2e.network.host를 지운다" ;;
+  *) warn "e2e.network.host 값 '$net_host'는 쓰지 않는다. 가짜 응답 서버는 127.0.0.1에 열린다" "\"0.0.0.0\"(실기기용)으로 고치거나 지운다" ;;
+esac
 for f in checks.json conventions.json; do
   [ ! -f "$root/.harness/$f" ] || jq empty "$root/.harness/$f" 2> /dev/null || problem ".harness/${f}가 올바른 JSON이 아니다"
 done

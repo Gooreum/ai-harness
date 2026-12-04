@@ -156,6 +156,17 @@ jq '.checks[0].run = "scripts/harness/passed e2e-ios"' "$p/.harness/checks.json"
 run_doctor
 assert_eq "e2e: e2e 검사 run에 실행 확인이 없으면 주의" "yes" "$(has "'e2e-ios' run에 계획한 시나리오를 돌렸는지 보는 확인이 없다")"
 cp "$work/project.bak" "$p/.harness/project.json"; rm -rf "$p/.maestro"
+
+jq '. + {e2e: {network: {port: 18788, host: "0.0.0.0"}}}' "$work/project.bak" > "$p/.harness/project.json"
+run_doctor
+assert_eq "network host 0.0.0.0: 다른 기기도 닿는다고 주의" "yes" "$(has "0.0.0.0에 열린다")"
+jq '. + {e2e: {network: {port: 18788, host: "192.168.0.10"}}}' "$work/project.bak" > "$p/.harness/project.json"
+run_doctor
+assert_eq "network host 그 밖의 값: 쓰지 않는다고 주의" "yes" "$(has "e2e.network.host 값 '192.168.0.10'는 쓰지 않는다")"
+jq '. + {e2e: {network: {port: 18788}}}' "$work/project.bak" > "$p/.harness/project.json"
+run_doctor
+assert_eq "network host 없음: host 주의가 없다" "no" "$(has "e2e.network.host")"
+cp "$work/project.bak" "$p/.harness/project.json"
 rm -rf "$p/.harness/checks.json" "$p/docs/wiki/e2e.md"
 
 rc=0; out="$(cd "$p" && env PATH="$(nojq_path "$work")" /bin/bash scripts/harness/doctor)" || rc=$?

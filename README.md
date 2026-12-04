@@ -321,7 +321,7 @@ template 안의 경로가 그대로 대상 프로젝트 루트 기준 경로가 
 | `pr-video.test.sh` | pr-video가 이번 작업에서 찍은 영상만 골라 올릴 크기로 바꾸고, 크면 나누는지 |
 | `wiki.test.sh` | 기록 찾기·검색 로그·형식 검사, 마무리 위키 확인(`wiki done`) |
 | `wiki-use.test.sh` | 위키 사용 기록 훅이 검색·열람만 세션별로 남기고, `wiki stats`가 결과가 있었는데 열지 않은 검색을 세는지 |
-| `network-mcp.test.sh` | 가짜 응답 MCP: 켠 프로젝트에서만 도구, 상태·지연·본문 응답, 구체적인 match 우선, 프로젝트끼리 독립 |
+| `network-mcp.test.sh` | 가짜 응답 MCP: 켠 프로젝트에서만 도구, 상태·지연·본문 응답, 구체적인 match 우선, 프로젝트끼리 독립, 실기기용 0.0.0.0 열기 |
 | `setup.test.sh` | setup이 파일을 쓰지 않고, 찾은 명령·추천 검사·생성 파일 단서를 보여 주는지 |
 | `sync.test.sh` | init·sync의 파일 배치, AGENTS.md 관리 블록 교체, 설정 병합, 플러그인 등록, `--dev`, iOS 묶음 넘기기, 반복 실행 |
 | `doctor.test.sh` | doctor가 플러그인 버전 차이·미설치·꺼짐, 지침 연결, 검사 목록의 run, 공유되지 않는 설정을 잡는지 |
@@ -454,6 +454,7 @@ claude plugin validate plugin
 - 0.20.0: 위키 검색과 열람을 세션별로 남기고 `wiki stats`로 비교한다(ADR 0008)
 - 0.21.0: 리뷰어가 승인된 계획을 열어 빠진 항목을 찾는다(ADR 0034)
 - 0.21.1: 생성 파일 편집을 막을 때도 다른 훅처럼 이유를 stderr로 내고 2로 끝난다
+- 0.22.0: 가짜 응답 서버를 실기기에서 쓰도록 `e2e.network.host: "0.0.0.0"`으로 열 수 있다(ADR 0035)
 - main에 머지되면 GitHub Actions가 플러그인 버전으로 태그와 릴리스를 만든다(`.github/workflows/release.yml`)
 
 자세한 내용은 [docs/roadmap.md](docs/roadmap.md)에 있다. 이 저장소에 기여하는 방법(브랜치, 커밋 규칙)은 [AGENTS.md](AGENTS.md)에 있다.

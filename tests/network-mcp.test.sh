@@ -105,6 +105,30 @@ wait_port "$port_wt"
 assert_eq "워크트리: 자기 응답을 준다" "418" "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port_wt/api.example.com/v2")"
 assert_eq "워크트리: 원래 서버는 그대로" "400" "$(curl -s -o /dev/null -w '%{http_code}' "$url/api.example.com/v2")"
 
+# e2e.network.host: "0.0.0.0"이면 다른 기기도 닿게 열고, 그렇다고 알린다. 그 밖의 값은 127.0.0.1에 연다
+port_open=$((port_a + 7)); port_bad=$((port_a + 8))
+mkproj open "$port_open"; jq '.e2e.network.host = "0.0.0.0"' "$work/open/.harness/project.json" > "$work/p.json" && mv "$work/p.json" "$work/open/.harness/project.json"
+mkproj bad "$port_bad"; jq '.e2e.network.host = "192.168.0.10"' "$work/bad/.harness/project.json" > "$work/p.json" && mv "$work/p.json" "$work/bad/.harness/project.json"
+start open 3
+start bad 4
+open_text="$(call open 1 mock_list | jq -r '.result.content[0].text')"
+assert_eq "host 0.0.0.0: 다른 기기도 닿는다고 알린다" "yes" "$(printf '%s' "$open_text" | grep -q "0.0.0.0에 열려" && echo yes || echo no)"
+assert_eq "host 0.0.0.0: baseURL은 127.0.0.1이 아니다" "yes" "$(printf '%s' "$open_text" | sed -n '/^{/,/^}/p' | jq -r .baseURL | grep -vq '^http://127.0.0.1' && echo yes || echo no)"
+bad_text="$(call bad 1 mock_list | jq -r '.result.content[0].text')"
+assert_eq "host 그 밖의 값: 127.0.0.1에 연다" "http://127.0.0.1:$port_bad" "$(printf '%s' "$bad_text" | jq -r .baseURL)"
+assert_eq "host 그 밖의 값: 알릴 것이 없다" "no" "$(printf '%s' "$bad_text" | grep -q '주의' && echo yes || echo no)"
+wait_port "$port_open"
+assert_eq "host 0.0.0.0: 이 컴퓨터에서는 프로젝트 경로를 알려 준다" "yes" "$([ "$(curl -s "http://127.0.0.1:$port_open/__harness/root")" = "$(cd "$work/open" && pwd -P)" ] && echo yes || echo no)"
+lan="$(printf '%s' "$open_text" | sed -n '/^{/,/^}/p' | jq -r .baseURL | sed -E 's#^http://([0-9.]+):.*#\1#')"
+if printf '%s' "$lan" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$'; then
+  assert_eq "host 0.0.0.0: LAN 주소로도 응답한다" "404" "$(curl -s -o /dev/null -w '%{http_code}' "http://$lan:$port_open/api.example.com/x")"
+  assert_eq "host 0.0.0.0: LAN 주소로는 프로젝트 경로를 알려 주지 않는다" "404" "$(curl -s -o /dev/null -w '%{http_code}' "http://$lan:$port_open/__harness/root")"
+  wait_port "$port_bad"
+  assert_eq "host 그 밖의 값: LAN 주소로는 닿지 않는다" "000" "$(curl -s -o /dev/null -m 2 -w '%{http_code}' "http://$lan:$port_bad/x" || true)"
+else
+  echo "  (LAN 주소가 없어 LAN 접속 검사는 건너뛴다)"
+fi
+
 call a 30 mock_clear '{"match":"slow.example.com"}' >/dev/null
 assert_eq "하나 지우기" "3" "$(jq '.mocks | length' "$work/a/.harness/state/network.json")"
 call a 31 mock_clear >/dev/null
