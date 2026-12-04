@@ -59,8 +59,19 @@ def read_port(root):
     return port if isinstance(port, int) and 0 < port < 65536 else None
 
 
+def read_host(root):
+    """e2e.network.host — 실기기가 맥 IP로 닿게 하려면 "0.0.0.0". 기본·그 밖의 값은 127.0.0.1(이 맥에서만)."""
+    try:
+        with open(os.path.join(root, ".harness", "project.json")) as f:
+            host = ((json.load(f).get("e2e") or {}).get("network") or {}).get("host")
+    except (OSError, ValueError, AttributeError, TypeError):
+        return "127.0.0.1"
+    return "0.0.0.0" if host == "0.0.0.0" else "127.0.0.1"
+
+
 ROOT = find_root()
 PORT = read_port(ROOT)
+HOST = read_host(ROOT) if ROOT else "127.0.0.1"
 STATE = os.path.join(ROOT, ".harness", "state") if ROOT else None
 MOCKS_FILE = os.path.join(STATE, "network.json") if STATE else None
 REQUESTS_FILE = os.path.join(STATE, "network-requests.ndjson") if STATE else None
@@ -208,14 +219,14 @@ def start_http():
     빈 포트로 띄운다. 포트가 커밋되는 project.json에 있어 워크트리끼리 겹쳤다(ReadSharp 원본과 워크트리가 둘 다 18787)."""
     global server_note, PORT
     try:
-        httpd = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+        httpd = ThreadingHTTPServer((HOST, PORT), Handler)
     except OSError as e:
         owner = serving_root(PORT)
         if owner is not None and os.path.realpath(owner) == os.path.realpath(ROOT):
             write_port(PORT)
             return
         try:
-            httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+            httpd = ThreadingHTTPServer((HOST, 0), Handler)
         except OSError as e2:
             server_note = f"응답 서버를 띄우지 못했다({e2.strerror})."
             return
@@ -263,6 +274,8 @@ TOOLS = [
 
 
 def base_url():
+    if HOST == "0.0.0.0":  # 실기기는 맥의 LAN 주소로 보낸다(예: http://<맥IP>:<포트>)
+        return f"http://<맥 IP>:{PORT}"
     return f"http://127.0.0.1:{PORT}"
 
 
