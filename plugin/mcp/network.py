@@ -60,7 +60,7 @@ def read_port(root):
 
 
 def read_host(root):
-    """e2e.network.host — 실기기가 맥 IP로 닿게 하려면 "0.0.0.0". 기본·그 밖의 값은 127.0.0.1(이 맥에서만)."""
+    """e2e.network.host. 실기기가 이 컴퓨터의 LAN 주소로 닿게 하려면 "0.0.0.0". 없거나 그 밖의 값이면 127.0.0.1(이 컴퓨터에서만)."""
     try:
         with open(os.path.join(root, ".harness", "project.json")) as f:
             host = ((json.load(f).get("e2e") or {}).get("network") or {}).get("host")
@@ -78,6 +78,7 @@ REQUESTS_FILE = os.path.join(STATE, "network-requests.ndjson") if STATE else Non
 lock = threading.Lock()
 server_note = ""  # HTTP 서버를 못 띄웠을 때 도구 결과에 붙인다
 IDENTITY_PATH = "__harness/root"
+LOOPBACK = ("127.0.0.1", "::1", "::ffff:127.0.0.1")
 PORT_FILE = os.path.join(STATE, "network.port") if STATE else None
 
 
@@ -147,8 +148,9 @@ class Handler(BaseHTTPRequestHandler):
         if length:
             self.rfile.read(length)
         target = self.path.lstrip("/")
-        if target == IDENTITY_PATH:
+        if target == IDENTITY_PATH and self.client_address[0] in LOOPBACK:
             # 포트가 겹쳤을 때 같은 프로젝트(같은 폴더)의 서버인지 알아보는 데 쓴다.
+            # 0.0.0.0으로 열었을 때 다른 기기에는 프로젝트 경로(사용자 이름 포함)를 알려 주지 않는다.
             self.respond(200, ROOT or "", {"Content-Type": "text/plain; charset=utf-8"})
             return
         mock = find_mock(self.command, target)
@@ -244,7 +246,7 @@ def start_http():
 TOOLS = [
     {
         "name": "mock_set",
-        "description": ("실제 서버 대신 돌려줄 응답을 건다. 앱이 http://127.0.0.1:<포트>/<호스트>/<경로>로 보낸 요청 중 "
+        "description": ("실제 서버 대신 돌려줄 응답을 건다. 앱이 <baseURL>/<호스트>/<경로>로 보낸 요청 중 "
                         "match로 시작하는 것에 이 응답을 준다. 같은 match가 있으면 바꾼다. "
                         "가짜 응답은 프로젝트 코드에 목 파일로 만들지 말고 여기에 건다."),
         "inputSchema": {
@@ -273,14 +275,31 @@ TOOLS = [
 ]
 
 
+def lan_ip():
+    """이 컴퓨터의 LAN 주소. UDP 소켓을 연결만 해 고른 인터페이스 주소를 읽는다(패킷은 보내지 않는다)."""
+    import socket
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("192.0.2.1", 9))
+            ip = s.getsockname()[0]
+    except OSError:
+        return None
+    return None if ip.startswith("127.") or ip == "0.0.0.0" else ip
+
+
 def base_url():
-    if HOST == "0.0.0.0":  # 실기기는 맥의 LAN 주소로 보낸다(예: http://<맥IP>:<포트>)
-        return f"http://<맥 IP>:{PORT}"
+    if HOST == "0.0.0.0":  # 실기기는 이 컴퓨터의 LAN 주소로 보낸다. 시뮬레이터는 127.0.0.1로도 닿는다
+        return f"http://{lan_ip() or '<이 컴퓨터의 LAN IP>'}:{PORT}"
     return f"http://127.0.0.1:{PORT}"
 
 
+OPEN_NOTE = ("응답 서버가 0.0.0.0에 열려 있어 같은 네트워크의 다른 기기도 이 서버에 닿는다. "
+             "실기기 확인이 끝나면 .harness/project.json의 e2e.network.host를 지운다.")
+
+
 def text(obj):
-    note = f"\n주의: {server_note}" if server_note else ""
+    notes = [n for n in (server_note, OPEN_NOTE if HOST == "0.0.0.0" else "") if n]
+    note = "".join(f"\n주의: {n}" for n in notes)
     return {"content": [{"type": "text", "text": json.dumps(obj, ensure_ascii=False, indent=2) + note}]}
 
 

@@ -1,7 +1,7 @@
 # 0017. 서버 응답 조작은 실제 서버를 대신하는 가짜 응답 MCP로 한다
 
 - 상태: 채택 (2026-11-05)
-- 관련: ADR 0009(E2E Maestro), ADR 0010(행동 로그), 로드맵 후보 10, `plugin/mcp/network.py`, `docs/plugin.md`
+- 관련: ADR 0009(E2E Maestro), ADR 0010(행동 로그), ADR 0035(실기기용 0.0.0.0), 로드맵 후보 10, `plugin/mcp/network.py`, `docs/plugin.md`
 
 ## 배경
 

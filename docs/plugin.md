@@ -212,7 +212,9 @@ bash tests/run.sh                 # 훅 판단 회귀 테스트 포함
 - 도구: `mock_set`(match·status·delay·body·headers), `mock_list`, `mock_clear`, `requests`(앱이 보낸 요청과 맞은 응답).
 - 응답 고르기: 메서드가 맞고 주소가 `match`로 시작하는 것 중 가장 긴 것. 없으면 404와 "걸린 응답이 없다".
 - 켠 프로젝트에서만 동작한다. `.harness/project.json`에 `e2e.network.port`가 없으면 도구를 내놓지 않고 HTTP 서버도 띄우지 않는다.
-  - 실기기가 맥 IP로 닿게 하려면 `e2e.network.host`에 `"0.0.0.0"`을 적는다. 기본은 `127.0.0.1`(이 맥에서만). 같은 Wi-Fi의 다른 기기가 이 서버에 닿으므로 응답을 걸 때만 켠다.
+  - 실기기에서 쓰려면 `e2e.network.host`에 `"0.0.0.0"`을 적는다([ADR 0035](decisions/0035-network-mock-host.md)). 없거나 그 밖의 값이면 이 컴퓨터에서만 닿는 `127.0.0.1`에 연다.
+  - 0.0.0.0이면 같은 네트워크의 다른 기기도 이 서버에 닿는다. 도구 결과마다 이 사실을 알리고, `baseURL`은 이 컴퓨터의 LAN 주소로 준다. `doctor`도 주의를 준다. 실기기 확인이 끝나면 host를 지운다.
+  - `/__harness/root`는 이 컴퓨터에서 온 요청에만 프로젝트 경로를 준다.
 - 프로젝트마다 독립이다.
   - 응답은 그 프로젝트의 `.harness/state/network.json`, 받은 요청은 `network-requests.ndjson`(최근 200개)에 둔다.
   - 포트는 프로젝트마다 다르게 준다.
