@@ -3,7 +3,7 @@
 # 무엇이 생성 파일인지는 저장소가 정한다. 하네스는 플랫폼을 모른다(ADR 0024).
 #
 # - 입력은 stdin JSON만 읽는다 (tool_input.file_path 또는 notebook_path, cwd). Codex에서도 재사용하기 위해서다.
-# - 막을 때는 이유와 고치는 방법을 담아 deny 결정을 출력한다.
+# - 막을 때는 이유와 고치는 방법을 stderr로 내고 2로 끝난다(발표 슬라이드 25). guard-state.sh·plan-gate.sh와 같다.
 # - 판단할 수 없으면(.harness/project.json 없음, JSON 오류 등) 막지 않는다.
 #   실수를 막는 장치이지 보안 경계가 아니라서, 고장 난 훅이 정상 작업을 막으면 안 된다.
 set -uo pipefail
@@ -50,5 +50,5 @@ while IFS= read -r g; do
 done < <(jq -r '.generated // [] | .[] | strings' "$root/.harness/project.json" 2>/dev/null)
 [ -n "$reason" ] || exit 0
 
-jq -n --arg reason "$reason" \
-  '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: $reason}}'
+printf '[하네스] %s\n' "$reason" >&2
+exit 2

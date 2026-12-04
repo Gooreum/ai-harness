@@ -47,7 +47,7 @@ plugin/
 
 - PreToolUse(Edit·Write·MultiEdit·NotebookEdit)에서 고칠 파일이 `.harness/project.json`의 `generated` 글롭에 맞으면 막는다. 예: Expo prebuild의 `ios/*`·`android/*`, Tuist·XcodeGen이 만든 `*.xcodeproj/*`·`*.xcworkspace/*`·`Derived/*`, codegen 결과.
 - 글롭은 프로젝트 루트 기준이고 `*`는 `/`도 넘는다(bash `case` 글롭).
-- 막을 때는 어느 글롭에 걸렸는지와 "생성하는 쪽(설정·스키마·원본)을 고치고 다시 생성하라"는 안내를 이유로 낸다.
+- 막을 때는 어느 글롭에 걸렸는지와 "생성하는 쪽(설정·스키마·원본)을 고치고 다시 생성하라"는 안내를 이유로 낸다. 이유는 stderr로 내고 2로 끝난다. `guard-state.sh`·`plan-gate.sh`와 같은 방식이다(발표 슬라이드 25). 0.21.0까지는 종료 코드 0과 JSON `permissionDecision: "deny"`로 막았다. 동작은 같고 방식만 맞췄다.
 - `generated`는 setup에서 사용자에게 물어 정한다. 예전 iOS 묶음을 넘겨받은 Tuist·XcodeGen 프로젝트는 sync가 프로젝트 파일 글롭을 적어 준다.
 - 생성물은 아니지만 손으로 고치면 깨지기 쉬운 파일(예: `project.pbxproj`)은 이 훅이 아니라 권한 규칙 `Edit(**/*.pbxproj)`로 막는다. setup에서 사용자가 고르면 `.claude/settings.json`의 deny에 들어간다.
 - 파일이 속한 프로젝트는 `.harness/project.json`이 있는 가장 가까운 상위 디렉터리다.

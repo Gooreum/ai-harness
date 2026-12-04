@@ -453,6 +453,7 @@ claude plugin validate plugin
 - 0.19.0: 계획에서 e2e 시나리오가 필요하다고 정하면 e2e 검사를 고르지 않았어도 시나리오를 쓴다. 돌리지 않은 시나리오는 `.harness/e2e-unrun`에 남긴다(ADR 0033)
 - 0.20.0: 위키 검색과 열람을 세션별로 남기고 `wiki stats`로 비교한다(ADR 0008)
 - 0.21.0: 리뷰어가 승인된 계획을 열어 빠진 항목을 찾는다(ADR 0034)
+- 0.21.1: 생성 파일 편집을 막을 때도 다른 훅처럼 이유를 stderr로 내고 2로 끝난다
 - main에 머지되면 GitHub Actions가 플러그인 버전으로 태그와 릴리스를 만든다(`.github/workflows/release.yml`)
 
 자세한 내용은 [docs/roadmap.md](docs/roadmap.md)에 있다. 이 저장소에 기여하는 방법(브랜치, 커밋 규칙)은 [AGENTS.md](AGENTS.md)에 있다.

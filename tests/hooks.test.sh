@@ -8,16 +8,19 @@ hook="$here/../plugin/hooks/protect-generated.sh"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-# 훅을 실행하고 결정(deny 또는 allow)을 출력한다. 출력이 없으면 allow다.
+# 훅을 실행하고 결정을 출력한다. 2로 끝나면 deny, 출력 없이 0으로 끝나면 allow다.
+# 막을 때는 stdout에 아무것도 내지 않고 이유를 stderr로 낸다(발표 슬라이드 25).
 decide() { # 파일경로 [cwd]
-  local out
+  local out rc=0
   out="$(jq -n --arg f "$1" --arg cwd "${2:-/}" \
-    '{session_id: "t", cwd: $cwd, hook_event_name: "PreToolUse", tool_name: "Edit", tool_input: {file_path: $f}}' | "$hook")"
-  if [ -z "$out" ]; then echo allow; else printf '%s' "$out" | jq -r '.hookSpecificOutput.permissionDecision'; fi
+    '{session_id: "t", cwd: $cwd, hook_event_name: "PreToolUse", tool_name: "Edit", tool_input: {file_path: $f}}' \
+    | "$hook" 2> /dev/null)" || rc=$?
+  if [ "$rc" = 2 ] && [ -z "$out" ]; then echo deny
+  elif [ "$rc" = 0 ] && [ -z "$out" ]; then echo allow
+  else echo "rc=$rc out=$out"; fi
 }
 reason() { # 파일경로
-  jq -n --arg f "$1" '{cwd: "/", tool_name: "Write", tool_input: {file_path: $f}}' | "$hook" \
-    | jq -r '.hookSpecificOutput.permissionDecisionReason'
+  jq -n --arg f "$1" '{cwd: "/", tool_name: "Write", tool_input: {file_path: $f}}' | "$hook" 2>&1 > /dev/null || true
 }
 # --- project.json의 generated (글롭) -------------------------------------------
 g="$work/gen"
@@ -52,7 +55,7 @@ assert_eq "pbxproj도 generated에 없으면 막지 않는다" "allow" "$(decide
 
 # --- 판단할 수 없으면 막지 않는다 -------------------------------------------------
 assert_eq "설정 파일이 없는 프로젝트는 허용" "allow" "$(decide "$work/other/App.xcodeproj/project.pbxproj")"
-assert_eq "깨진 JSON 입력은 허용" "" "$(printf 'not json' | "$hook")"
-assert_eq "file_path가 없는 입력은 허용" "" "$(printf '{"tool_input":{}}' | "$hook")"
+assert_eq "깨진 JSON 입력은 허용" "0:" "$(out="$(printf 'not json' | "$hook" 2>&1)"; echo "$?:$out")"
+assert_eq "file_path가 없는 입력은 허용" "0:" "$(out="$(printf '{"tool_input":{}}' | "$hook" 2>&1)"; echo "$?:$out")"
 
 finish
