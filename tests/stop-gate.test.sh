@@ -275,4 +275,26 @@ set_task plan implement
 assert_eq "다른 단계에는 plan의 run을 돌리지 않는다" "2|verify" "$(rm "$sd/plan.md"; stop s1)|$(now)"
 cp "$work/checks.bak" "$p/.harness/checks.json"
 
+
+# --- 사용자가 중단한 직후 -------------------------------------------------------
+tr="$work/t.jsonl"
+umsg() { jq -nc --argjson c "$1" '{type: "user", message: {role: "user", content: $c}}' >> "$tr"; }
+stop_tr() { jq -n --arg cwd "$p" --arg t "$tr" '{session_id: "s1", cwd: $cwd, stop_hook_active: false, transcript_path: $t}' | "$hook" > /dev/null 2>&1 && echo 0 || echo $?; }
+: > "$tr"
+umsg '"폰트 바꿔줘"'
+umsg '[{"type":"tool_result","tool_use_id":"x","content":"rejected"}]'
+umsg '[{"type":"text","text":"[Request interrupted by user for tool use]"}]'
+umsg '"왜 테스트 돌림?"'
+jq -nc '{type: "user", isMeta: true, message: {content: "Stop hook feedback: x"}}' >> "$tr"
+set_task simple implement
+assert_eq "중단 직후의 응답이면 넘기지 않는다" "0|implement" "$(stop_tr)|$(now)"
+assert_eq "중단 직후 멈춘 일을 단계 기록에 남긴다" yes "$(tail -1 "$sd/task.history" | grep -q '"pause"' && echo yes || echo no)"
+umsg '"계속해"'
+assert_eq "사용자가 다음 말을 보내면 평소대로 넘긴다" "2|verify" "$(stop_tr)|$(now)"
+: > "$tr"
+umsg '[{"type":"text","text":"[Request interrupted by user]"}]'
+umsg '"멈춰"'
+set_task simple implement
+assert_eq "도구 밖에서 중단해도 넘기지 않는다" "0|implement" "$(stop_tr)|$(now)"
+
 finish
