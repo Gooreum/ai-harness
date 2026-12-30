@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# 과제의 시작 코드를 만든다. 원본 PR이 머지되기 직전 커밋을 git 이력 없이 꺼내고 의존성을 설치한다.
+# 이력을 빼는 이유: 에이전트가 git log로 정답 커밋을 찾아볼 수 없게 하려고.
+# 사용법: bench/prepare <과제 id>     예) bench/prepare nudge
+set -euo pipefail
+
+here="$(cd "$(dirname "$0")" && pwd)"
+task="${1:?사용법: bench/prepare <과제 id>}"
+meta="$here/tasks/$task/task.json"
+[ -f "$meta" ] || { echo "prepare: 과제가 없다: $meta" >&2; exit 2; }
+
+src="${BENCH_SRC:-$HOME/Code/PetCycle}"
+home="${BENCH_HOME:-$HOME/Code/harness-bench}"
+base="$(jq -r .base "$meta")"
+dest="$home/bases/$task"
+
+if [ -f "$dest/.bench-ready" ]; then
+  echo "✓ 이미 준비됨 · $dest"
+  exit 0
+fi
+rm -rf "$dest"
+mkdir -p "$dest"
+
+git -C "$src" cat-file -e "$base^{commit}" || { echo "prepare: $src에 커밋 $base가 없다 (git fetch 필요)" >&2; exit 1; }
+git -C "$src" archive "$base" | tar -x -C "$dest"
+
+# 의존성: 지금 프로젝트의 node_modules를 APFS 복제(cp -c)로 가져온 뒤 시작 시점의 lock에 맞춘다.
+# 처음부터 받는 것보다 훨씬 빠르고 디스크도 거의 쓰지 않는다.
+for d in . server; do
+  [ -f "$dest/$d/package-lock.json" ] || continue
+  if [ -d "$src/$d/node_modules" ]; then
+    cp -c -R "$src/$d/node_modules" "$dest/$d/node_modules"
+  fi
+  echo "· npm install ($d)"
+  (cd "$dest/$d" && npm install --prefer-offline --no-audit --no-fund --loglevel=error > /dev/null)
+done
+
+date -u +%FT%TZ > "$dest/.bench-ready"
+echo "✓ 준비 끝 · $task ($base) → $dest"

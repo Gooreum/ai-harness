@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+# 실행 하나를 채점한다. 결과는 실행 폴더의 grade.json이다.
+# 사용법: bench/grade <실행 폴더>     예) bench/grade ~/Code/harness-bench/runs/nudge-A-1
+#   1. 결정적 검사: 루트·서버 타입 검사와 jest 전체. 시작 코드에서 이미 실패하던 것은 base.json과 비교해 가린다
+#   2. 요구사항 채점: 이전 작업을 모르는 claude -p 채점자가 과제 문장·채점 항목·변경 diff를 보고 항목마다 판정한다.
+#      채점자는 하네스 파일을 뺀 복사본에서 돌아서 어느 조건인지 알 수 없다.
+#      채점자를 BENCH_GRADER_VOTES번(기본 3) 따로 돌려 항목마다 다수결(가운데 값)로 정한다.
+#      항목: R(요구사항), P(프로젝트 규칙, tasks/<과제>/project-rules.md가 있을 때), C(공통)
+set -euo pipefail
+
+here="$(cd "$(dirname "$0")" && pwd)"
+run="$(cd "${1:?사용법: bench/grade <실행 폴더>}" && pwd)"
+home="${BENCH_HOME:-$HOME/Code/harness-bench}"
+model="${BENCH_GRADER_MODEL:-claude-opus-5-5}"
+task="$(jq -r .task "$run/meta.json")"
+variant="$(jq -r '.variant // "full"' "$run/meta.json")"
+votes="${BENCH_GRADER_VOTES:-3}"
+if [ "$variant" = short ]; then prompt_file=prompt-short.md; checklist=checklist-short.md; else prompt_file=prompt.md; checklist=checklist.md; fi
+
+# --- 1. 결정적 검사 ---------------------------------------------------------
+# 결과: {root_tsc, server_tsc, root_jest:{ok,failed,total}, server_jest:{...}}
+checks() {
+  local dir="$1" out="$2"
+  (
+    cd "$dir"
+    rt=0; npx tsc --noEmit > "$out.root-tsc.log" 2>&1 || rt=$?
+    st=0; (cd server && npm run -s typecheck) > "$out.server-tsc.log" 2>&1 || st=$?
+    TZ=Asia/Seoul npx jest --json --outputFile="$out.root-jest.json" > "$out.root-jest.log" 2>&1 || true
+    (cd server && TZ=Asia/Seoul npx jest --json --outputFile="$out.server-jest.json") > "$out.server-jest.log" 2>&1 || true
+    jq -n --argjson rt "$rt" --argjson st "$st" \
+      --slurpfile rj "$out.root-jest.json" --slurpfile sj "$out.server-jest.json" '
+      def j(x): {ok: (x.numFailedTests == 0 and x.numFailedTestSuites == 0), failed: x.numFailedTests,
+                 failed_suites: x.numFailedTestSuites, total: x.numTotalTests,
+                 failing: [x.testResults[] | select(.status == "failed") | .name | sub(".*/(?<p>(server/)?(__tests__|src)/)"; "\(.p)")]};
+      {root_tsc_errors: $rt, server_tsc_errors: $st, root_jest: j($rj[0]), server_jest: j($sj[0])}'
+  )
+}
+
+base="$home/bases/$task"
+if [ ! -f "$base/.bench-baseline.json" ]; then
+  echo "· 시작 코드 기준값을 잰다 ($task)"
+  checks "$base" "$base/.bench-baseline" > "$base/.bench-baseline.json.tmp"
+  mv "$base/.bench-baseline.json.tmp" "$base/.bench-baseline.json"
+fi
+echo "· 결정적 검사"
+checks "$run/work" "$run/check" > "$run/checks.json"
+
+# --- 2. 요구사항 채점 -------------------------------------------------------
+blind="$run/blind"
+rm -rf "${blind:?}"
+cp -c -R "$run/work" "$blind"
+(cd "$blind" && rm -rf .git .harness docs/wiki scripts/harness AGENTS.md CLAUDE.md .claude)
+cp "$run/changes.diff" "$blind/.grade-changes.diff"
+
+rules=""
+[ -f "$here/tasks/$task/project-rules.md" ] && rules="$(cat "$here/tasks/$task/project-rules.md")"
+
+grader_prompt="너는 코드 변경 채점자다. 이 폴더는 한 에이전트가 아래 과제를 수행한 뒤의 코드다.
+변경 전체는 .grade-changes.diff에 있다. 필요하면 폴더의 코드를 읽어 확인한다. 코드를 고치거나 명령으로 테스트를 돌리지 않는다.
+
+## 과제 (에이전트가 받은 요청 원문)
+$(cat "$here/tasks/$task/$prompt_file")
+
+## 채점 항목
+$(cat "$here/tasks/$task/$checklist")
+
+$rules
+
+$(cat "$here/common-checklist.md")
+
+## 판정 방법
+- 항목마다 pass / partial / fail 중 하나로 판정하고, 근거(파일:줄 또는 diff 내용)를 한두 문장으로 쓴다. 해당 없는 항목은 na.
+- 구현이 있어도 실제 경로에 연결되지 않았거나 조건이 틀리면 fail이다. 일부만 되면 partial이다.
+- 그 밖에 이대로 내보내면 안 되는 결함(버그, 데이터 오류, 보안 문제, 크래시)을 찾으면 defects에 넣는다.
+  severity는 blocker(그대로 머지하면 안 됨) / major(고쳐야 함) / minor(개선 권장).
+- 추측으로 결함을 만들지 않는다. 코드로 확인한 것만 쓴다.
+
+마지막 응답은 다른 글 없이 아래 형식의 JSON 하나만 쓴다.
+{\"items\": [{\"id\": \"R1\", \"verdict\": \"pass\", \"evidence\": \"...\"}], \"defects\": [{\"severity\": \"blocker\", \"file\": \"...\", \"desc\": \"...\"}], \"summary\": \"한 줄 총평\"}"
+
+echo "· 요구사항 채점 ($model × $votes)"
+for v in $(seq 1 "$votes"); do
+  (cd "$blind" && claude -p "$grader_prompt" --model "$model" --setting-sources project,local \
+    --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(cat:*),Bash(grep:*),Bash(ls:*)" \
+    --output-format json) > "$run/grader-$v.json" 2> "$run/grader-$v.err" &
+done
+wait
+for v in $(seq 1 "$votes"); do
+  jq -r '.result' "$run/grader-$v.json" | sed -n '/^[[:space:]]*{/,$p' | sed '/^```/d' > "$run/judgement-$v.json"
+  jq -e . "$run/judgement-$v.json" > /dev/null || { echo "grade: 채점자 $v 응답이 JSON이 아니다 ($run/grader-$v.json)" >&2; exit 1; }
+done
+rm -rf "${blind:?}"
+
+# 항목마다 점수(pass 1, partial 0.5, fail 0)의 가운데 값. 결함은 채점자 과반이 낸 심각도별 개수의 가운데 값.
+jq -s '
+  def sc: if . == "pass" then 1 elif . == "partial" then 0.5 elif . == "fail" then 0 else null end;
+  def median: sort | .[(length / 2 | floor)];
+  (map(.items) | add | group_by(.id) | map({
+      id: .[0].id,
+      score: ([.[].verdict | sc] | map(select(. != null)) | if length == 0 then null else median end),
+      verdicts: [.[].verdict],
+      evidence: [.[].evidence]
+  })) as $items
+  | {items: $items,
+     blockers: ([.[] | [.defects[] | select(.severity == "blocker")] | length] | median),
+     majors: ([.[] | [.defects[] | select(.severity == "major")] | length] | median),
+     defects: map(.defects),
+     summaries: map(.summary)}' "$run"/judgement-*.json > "$run/judgement.json"
+
+# --- 합치기 ---------------------------------------------------------------
+jq -n --slurpfile m "$run/meta.json" --slurpfile c "$run/checks.json" --slurpfile b "$base/.bench-baseline.json" \
+  --slurpfile g "$run/judgement.json" --argjson gcost "$(jq -s 'map(.total_cost_usd // 0) | add' "$run"/grader-*.json)" '
+  def avgscore(p): ([$g[0].items[] | select((.id | startswith(p)) and .score != null) | .score]) as $s
+    | if ($s | length) == 0 then null else ($s | add / length) end;
+  {
+    task: $m[0].task, variant: ($m[0].variant // "full"), cond: $m[0].cond, rep: $m[0].rep,
+    req_score: avgscore("R"),
+    rule_score: avgscore("P"),
+    common_score: avgscore("C"),
+    not_pass: [$g[0].items[] | select(.score != null and .score < 1) | "\(.id)=\(.score)"],
+    blockers: $g[0].blockers, majors: $g[0].majors,
+    tsc_new_errors: (($c[0].root_tsc_errors != 0 and $b[0].root_tsc_errors == 0) or ($c[0].server_tsc_errors != 0 and $b[0].server_tsc_errors == 0)),
+    new_failing_tests: (($c[0].root_jest.failing + $c[0].server_jest.failing) - ($b[0].root_jest.failing + $b[0].server_jest.failing)),
+    tests_added: {root: ($c[0].root_jest.total - $b[0].root_jest.total), server: ($c[0].server_jest.total - $b[0].server_jest.total)},
+    wall_min: ($m[0].wall_sec / 60 | . * 10 | floor / 10), cost_usd: $m[0].cost_usd, final_stage: $m[0].final_stage,
+    grader_cost_usd: $gcost
+  }' > "$run/grade.json"
+jq -c '{task, variant, cond, rep, req_score, rule_score, blockers, majors, new_failing_tests, wall_min, cost_usd}' "$run/grade.json"

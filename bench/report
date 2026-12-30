@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# 채점한 실행을 모아 과제·조건별 표로 보여 준다.
+# 사용법: bench/report
+set -euo pipefail
+
+home="${BENCH_HOME:-$HOME/Code/harness-bench}"
+shopt -s nullglob
+grades=("$home"/runs/*/grade.json)
+[ ${#grades[@]} -gt 0 ] || { echo "report: 채점한 실행이 없다 ($home/runs/*/grade.json)" >&2; exit 1; }
+
+jq -rs '
+  def avg(f): (map(f) | map(select(. != null)) | if length == 0 then null else add / length end);
+  def pct(x): if x == null then "-" else (x * 1000 | round / 10 | tostring) + "%" end;
+  def r1(x): if x == null then "-" else (x * 10 | round / 10 | tostring) end;
+  (["과제", "요청", "조건", "실행 수", "요구사항", "프로젝트 규칙", "blocker 있는 비율", "major 평균", "새로 깨진 테스트", "추가 테스트", "시간(분)", "비용($)"] | @tsv),
+  (group_by([.task, (.variant // "full"), .cond])[] | [
+     .[0].task, (.[0].variant // "full"), (if .[0].cond == "A" then "A 하네스 없음" else "B 하네스" end), (length | tostring),
+     pct(avg(.req_score)), pct(avg(.rule_score)),
+     pct(avg(if .blockers > 0 then 1 else 0 end)),
+     r1(avg(.majors)),
+     (map(.new_failing_tests | length) | add | tostring),
+     r1(avg((.tests_added.root // 0) + (.tests_added.server // 0))),
+     r1(avg(.wall_min)),
+     r1(avg(.cost_usd))
+   ] | @tsv)
+' "${grades[@]}" | column -t -s $'\t'
